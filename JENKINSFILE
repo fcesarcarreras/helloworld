@@ -15,7 +15,7 @@ pipeline {
             }
         }
         
-        stage('Tests') {
+        stage('Parallel Tests') {
             parallel {
                 stage('Unit') {
                     steps {
