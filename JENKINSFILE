@@ -183,7 +183,8 @@ pipeline {
                     ping 127.0.0.1 -n 6 > nul
 
                     echo === EJECUTANDO JMETER ===
-                    call jmeter -n -t test\\jmeter\\flask.jmx -f -l flask.jtl "-Jjmeter.save.saveservice.output_format=xml"
+                    if exist flask.jtl del /f /q flask.jtl
+                    call jmeter -n -t test\\jmeter\\flask.jmx -l flask.jtl "-Jjmeter.save.saveservice.output_format=xml"
                     set "JMETER_EXIT=%ERRORLEVEL%"
                     echo JMETER_EXIT=%JMETER_EXIT%
 
