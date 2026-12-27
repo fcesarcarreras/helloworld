@@ -60,7 +60,7 @@ pipeline {
         }
     }
     */
-    agent { label 'built-in' }
+    agent { label 'agent1' }
 
     options {
         skipDefaultCheckout(true)
