@@ -1,66 +1,4 @@
 pipeline {
-    /*
-    agent any
-    stages {
-        stage('Get code') {
-            steps {
-                git 'https://github.com/fcesarcarreras/helloworld'
-            }
-        }
-    
-        stage('Build') {
-            steps {
-                echo 'Esto es Python, ¡no compilar nada!'
-                echo "${env.WORKSPACE}"
-                bat 'dir'
-            }
-        }
-        
-        stage('Parallel Tests') {
-            parallel {
-                stage('Unit') {
-                    steps {
-                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            bat '''
-                                set PYTHONPATH=%WORKSPACE%
-                                python -m pytest --junitxml=result-unit.xml test\\unit
-                            '''
-                        }
-                    }
-                }
-                
-                stage('Rest') {
-                    steps {
-                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            bat '''
-                                set PYTHONPATH=%WORKSPACE%
-                                set FLASK_APP=app\\api.py
-                                set FLASK_ENV=development
-                                
-                                start "ServidorFlask" python -m flask run
-                                start "ServidorWireMock" java -jar "C:\\Users\\fede_\\Documents\\Devops Cloud - UNIR\\wiremock\\wiremock-standalone-3.13.2.jar" --port 9090 --root-dir test\\wiremock
-
-                                ping 127.0.0.1 -n 6 > nul
-
-                                python -m pytest --junitxml=result-rest.xml test\\rest
-                                set TEST_EXIT=%ERRORLEVEL%
-
-                                exit /b %TEST_EXIT%
-                            '''
-                        }
-                    }    
-                }    
-            }
-        }
-        
-        stage('Results') {
-            steps {
-                junit 'result*.xml'
-            }
-        }
-    }
-    */
-
     agent { label 'agent1' }
 
     options {
@@ -75,77 +13,43 @@ pipeline {
         }
 
         stage('Unit') {
-         steps {
-             bat '''
-                 set "PYTHONPATH=%WORKSPACE%"
-                 coverage run --branch --source=app --omit=app\\__init__.py,app\\api.py -m pytest --junitxml=result-unit.xml test\\unit
-                 set "TEST_EXIT=%ERRORLEVEL%"
-                 echo TEST_EXIT=%TEST_EXIT%
-                 if exist result-unit.xml echo [OK] result-unit.xml generado
-                 if exist .coverage echo [OK] .coverage generado
-                 if %TEST_EXIT% EQU 1 (
-                     echo [AVISO] Algun test unitario fallo por assert, pero pytest se ejecuto bien.
-                     exit /b 0
-                 )
-                 exit /b %TEST_EXIT%
-             '''
-
-             junit 'result-unit.xml'
-         }
+            steps {
+                bat '''
+                    set "PYTHONPATH=%WORKSPACE%"
+                    coverage run --branch --source=app --omit=app\\__init__.py,app\\api.py -m pytest --junitxml=result-unit.xml test\\unit
+                    set "TEST_EXIT=%ERRORLEVEL%"
+                    if %TEST_EXIT% EQU 1 exit /b 0
+                    exit /b %TEST_EXIT%
+                '''
+                junit 'result-unit.xml'
+            }
         }
-
 
         stage('Rest') {
             steps {
                 bat '''
                     set "PYTHONPATH=%WORKSPACE%"
                     set "FLASK_APP=app\\api.py"
-
-                    echo === INICIANDO SERVIDORES ===
                     start "ServidorFlask" /MIN flask run
                     start "ServidorWireMock" /MIN java -jar "C:\\Users\\fede_\\Documents\\Devops Cloud - UNIR\\wiremock\\wiremock-standalone-3.13.2.jar" --port 9090 --root-dir test\\wiremock
-
                     ping 127.0.0.1 -n 6 > nul
 
-                    echo === EJECUTANDO PRUEBAS REST ===
                     pytest --junitxml=result-rest.xml test\\rest
                     set "TEST_EXIT=%ERRORLEVEL%"
-                    echo TEST_EXIT=%TEST_EXIT%
 
-                    echo === CERRANDO SERVIDORES ===
                     curl.exe -s -X POST http://localhost:9090/__admin/shutdown
                     taskkill /FI "WINDOWTITLE eq ServidorFlask*" /T /F
-                    taskkill /FI "WINDOWTITLE eq ServidorWireMock*" /T /F
 
-                    echo === PUERTOS AUN ESCUCHANDO (vacio = todo cerrado) ===
-                    netstat -ano | findstr ":5000 :9090" | findstr "LISTENING"
-
-                    if exist result-rest.xml echo [OK] result-rest.xml generado
-
-                    if %TEST_EXIT% EQU 1 (
-                        echo [AVISO] Algun test REST fallo por assert, pero pytest se ejecuto bien.
-                        exit /b 0
-                    )
+                    if %TEST_EXIT% EQU 1 exit /b 0
                     exit /b %TEST_EXIT%
                 '''
-
                 junit 'result-rest.xml'
             }
         }
 
-
         stage('Static') {
             steps {
-                bat '''
-                    flake8 --exit-zero app > flake8.out
-                    set "FLAKE_EXIT=%ERRORLEVEL%"
-                    echo FLAKE_EXIT=%FLAKE_EXIT%
-                    echo === CONTENIDO DE flake8.out ===
-                    type flake8.out
-                    echo === FIN flake8.out ===
-                    exit /b %FLAKE_EXIT%
-                '''
-
+                bat 'flake8 --exit-zero app > flake8.out'
                 recordIssues(
                     tools: [flake8(name: 'Flake8', pattern: 'flake8.out')],
                     qualityGates: [
@@ -156,19 +60,9 @@ pipeline {
             }
         }
 
-
         stage('Security Test') {
             steps {
-                bat '''
-                    bandit -r . -f custom -o bandit.out --exit-zero --msg-template "{relpath}:{line}: [{test_id}] {severity}: {msg}"
-                    set "BANDIT_EXIT=%ERRORLEVEL%"
-                    echo BANDIT_EXIT=%BANDIT_EXIT%
-                    echo === CONTENIDO DE bandit.out ===
-                    type bandit.out
-                    echo === FIN bandit.out ===
-                    exit /b %BANDIT_EXIT%
-                '''
-
+                bat 'bandit -r . -f custom -o bandit.out --exit-zero --msg-template "{relpath}:{line}: [{test_id}] {severity}: {msg}"'
                 recordIssues(
                     tools: [pyLint(id: 'bandit', name: 'Bandit', pattern: 'bandit.out')],
                     qualityGates: [
@@ -179,41 +73,24 @@ pipeline {
             }
         }
 
-
         stage('Performance') {
             steps {
                 bat '''
                     set "PYTHONPATH=%WORKSPACE%"
                     set "FLASK_APP=app\\api.py"
-
-                    echo === INICIANDO FLASK PARA JMETER ===
                     start "ServidorFlaskPerf" /MIN flask run
                     ping 127.0.0.1 -n 6 > nul
 
-                    echo === EJECUTANDO JMETER ===
                     if exist flask.jtl del /f /q flask.jtl
                     call jmeter -n -t test\\jmeter\\flask.jmx -l flask.jtl "-Jjmeter.save.saveservice.output_format=xml"
                     set "JMETER_EXIT=%ERRORLEVEL%"
-                    echo JMETER_EXIT=%JMETER_EXIT%
 
-                    echo === CERRANDO FLASK ===
                     taskkill /FI "WINDOWTITLE eq ServidorFlaskPerf*" /T /F
-
-                    echo === PUERTO 5000 AUN ESCUCHANDO (vacio = cerrado) ===
-                    netstat -ano | findstr ":5000" | findstr "LISTENING"
-
-                    if exist flask.jtl (
-                        echo [OK] flask.jtl generado
-                        find /c "<httpSample" flask.jtl
-                    )
-
                     exit /b %JMETER_EXIT%
                 '''
-
                 perfReport sourceDataFiles: 'flask.jtl'
             }
         }
-
 
         stage('Coverage') {
             steps {
@@ -221,7 +98,6 @@ pipeline {
                     coverage report -m
                     coverage xml
                 '''
-
                 recordCoverage(
                     tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
                     qualityGates: [
@@ -233,7 +109,5 @@ pipeline {
                 )
             }
         }
-
     }
-
 }
