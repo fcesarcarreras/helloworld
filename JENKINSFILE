@@ -87,6 +87,26 @@ pipeline {
                 '''
             }
         }
+
+        stage('Coverage') {
+            steps {
+                bat '''
+                    coverage report -m
+                    coverage xml
+                '''
+
+                recordCoverage(
+                    tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']],
+                    qualityGates: [
+                        [threshold: 85.0, metric: 'LINE',   criticality: 'ERROR'],
+                        [threshold: 95.0, metric: 'LINE',   criticality: 'UNSTABLE'],
+                        [threshold: 80.0, metric: 'BRANCH', criticality: 'ERROR'],
+                        [threshold: 90.0, metric: 'BRANCH', criticality: 'UNSTABLE']
+                    ]
+                )
+            }
+        }
+
     }
 
 }
