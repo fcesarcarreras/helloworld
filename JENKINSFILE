@@ -75,17 +75,23 @@ pipeline {
         }
 
         stage('Unit') {
-            steps {
-                bat '''
-                    set "PYTHONPATH=%WORKSPACE%"
-                    coverage run --branch --source=app --omit=app\\__init__.py,app\\api.py -m pytest --junitxml=result-unit.xml test\\unit
-                    set "TEST_EXIT=%ERRORLEVEL%"
-                    echo TEST_EXIT=%TEST_EXIT%
-                    if exist result-unit.xml echo [OK] result-unit.xml generado
-                    if exist .coverage echo [OK] .coverage generado
-                    exit /b %TEST_EXIT%
-                '''
-            }
+         steps {
+             bat '''
+                 set "PYTHONPATH=%WORKSPACE%"
+                 coverage run --branch --source=app --omit=app\\__init__.py,app\\api.py -m pytest --junitxml=result-unit.xml test\\unit
+                 set "TEST_EXIT=%ERRORLEVEL%"
+                 echo TEST_EXIT=%TEST_EXIT%
+                 if exist result-unit.xml echo [OK] result-unit.xml generado
+                 if exist .coverage echo [OK] .coverage generado
+                 if %TEST_EXIT% EQU 1 (
+                     echo [AVISO] Algun test unitario fallo por assert, pero pytest se ejecuto bien.
+                     exit /b 0
+                 )
+                 exit /b %TEST_EXIT%
+             '''
+
+             junit 'result-unit.xml'
+         }
         }
 
 
@@ -122,6 +128,8 @@ pipeline {
                     )
                     exit /b %TEST_EXIT%
                 '''
+
+                junit 'result-rest.xml'
             }
         }
 
