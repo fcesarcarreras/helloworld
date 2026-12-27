@@ -1,4 +1,5 @@
 pipeline {
+    /*
     agent any
     stages {
         stage('Get code') {
@@ -58,4 +59,39 @@ pipeline {
             }
         }
     }
+    */
+    agent { label 'built-in' }
+
+    options {
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+        stage('Get Code') {
+            steps {
+                checkout scm
+
+                bat '''
+                    echo === NODO Y RUTA ===
+                    echo NODE_NAME=%NODE_NAME%
+                    whoami
+                    hostname
+                    echo WORKSPACE=%WORKSPACE%
+
+                    echo === HERRAMIENTAS ===
+                    where python
+                    git --version
+                    java -version
+                    python --version
+                    pytest --version
+                    flask --version
+                    flake8 --version
+                    bandit --version
+                    coverage --version
+                    call jmeter -v
+                '''
+            }
+        }
+    }
+
 }
