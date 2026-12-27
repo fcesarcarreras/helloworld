@@ -172,6 +172,40 @@ pipeline {
         }
 
 
+        stage('Performance') {
+            steps {
+                bat '''
+                    set "PYTHONPATH=%WORKSPACE%"
+                    set "FLASK_APP=app\\api.py"
+
+                    echo === INICIANDO FLASK PARA JMETER ===
+                    start "ServidorFlaskPerf" /MIN flask run
+                    ping 127.0.0.1 -n 6 > nul
+
+                    echo === EJECUTANDO JMETER ===
+                    call jmeter -n -t test\\jmeter\\flask.jmx -f -l flask.jtl "-Jjmeter.save.saveservice.output_format=xml"
+                    set "JMETER_EXIT=%ERRORLEVEL%"
+                    echo JMETER_EXIT=%JMETER_EXIT%
+
+                    echo === CERRANDO FLASK ===
+                    taskkill /FI "WINDOWTITLE eq ServidorFlaskPerf*" /T /F
+
+                    echo === PUERTO 5000 AUN ESCUCHANDO (vacio = cerrado) ===
+                    netstat -ano | findstr ":5000" | findstr "LISTENING"
+
+                    if exist flask.jtl (
+                        echo [OK] flask.jtl generado
+                        find /c "<httpSample" flask.jtl
+                    )
+
+                    exit /b %JMETER_EXIT%
+                '''
+
+                perfReport sourceDataFiles: 'flask.jtl'
+            }
+        }
+
+
         stage('Coverage') {
             steps {
                 bat '''
