@@ -149,6 +149,29 @@ pipeline {
         }
 
 
+        stage('Security Test') {
+            steps {
+                bat '''
+                    bandit -r app -f custom -o bandit.out --exit-zero --msg-template "{abspath}:{line}: {severity}: {test_id}: {msg}"
+                    set "BANDIT_EXIT=%ERRORLEVEL%"
+                    echo BANDIT_EXIT=%BANDIT_EXIT%
+                    echo === CONTENIDO DE bandit.out ===
+                    type bandit.out
+                    echo === FIN bandit.out ===
+                    exit /b %BANDIT_EXIT%
+                '''
+
+                recordIssues(
+                    tools: [pyLint(id: 'bandit', name: 'Bandit', pattern: 'bandit.out')],
+                    qualityGates: [
+                        [threshold: 2, type: 'TOTAL', unstable: true],
+                        [threshold: 4, type: 'TOTAL', unstable: false]
+                    ]
+                )
+            }
+        }
+
+
         stage('Coverage') {
             steps {
                 bat '''
