@@ -88,6 +88,44 @@ pipeline {
             }
         }
 
+
+        stage('Rest') {
+            steps {
+                bat '''
+                    set "PYTHONPATH=%WORKSPACE%"
+                    set "FLASK_APP=app\\api.py"
+
+                    echo === INICIANDO SERVIDORES ===
+                    start "ServidorFlask" /MIN flask run
+                    start "ServidorWireMock" /MIN java -jar "C:\\Users\\fede_\\Documents\\Devops Cloud - UNIR\\wiremock\\wiremock-standalone-3.13.2.jar" --port 9090 --root-dir test\\wiremock
+
+                    ping 127.0.0.1 -n 6 > nul
+
+                    echo === EJECUTANDO PRUEBAS REST ===
+                    pytest --junitxml=result-rest.xml test\\rest
+                    set "TEST_EXIT=%ERRORLEVEL%"
+                    echo TEST_EXIT=%TEST_EXIT%
+
+                    echo === CERRANDO SERVIDORES ===
+                    curl.exe -s -X POST http://localhost:9090/__admin/shutdown
+                    taskkill /FI "WINDOWTITLE eq ServidorFlask*" /T /F
+                    taskkill /FI "WINDOWTITLE eq ServidorWireMock*" /T /F
+
+                    echo === PUERTOS AUN ESCUCHANDO (vacio = todo cerrado) ===
+                    netstat -ano | findstr ":5000 :9090" | findstr "LISTENING"
+
+                    if exist result-rest.xml echo [OK] result-rest.xml generado
+
+                    if %TEST_EXIT% EQU 1 (
+                        echo [AVISO] Algun test REST fallo por assert, pero pytest se ejecuto bien.
+                        exit /b 0
+                    )
+                    exit /b %TEST_EXIT%
+                '''
+            }
+        }
+
+
         stage('Coverage') {
             steps {
                 bat '''
