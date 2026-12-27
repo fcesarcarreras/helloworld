@@ -126,6 +126,29 @@ pipeline {
         }
 
 
+        stage('Static') {
+            steps {
+                bat '''
+                    flake8 --exit-zero app > flake8.out
+                    set "FLAKE_EXIT=%ERRORLEVEL%"
+                    echo FLAKE_EXIT=%FLAKE_EXIT%
+                    echo === CONTENIDO DE flake8.out ===
+                    type flake8.out
+                    echo === FIN flake8.out ===
+                    exit /b %FLAKE_EXIT%
+                '''
+
+                recordIssues(
+                    tools: [flake8(name: 'Flake8', pattern: 'flake8.out')],
+                    qualityGates: [
+                        [threshold: 8,  type: 'TOTAL', unstable: true],
+                        [threshold: 10, type: 'TOTAL', unstable: false]
+                    ]
+                )
+            }
+        }
+
+
         stage('Coverage') {
             steps {
                 bat '''
